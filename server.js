@@ -27,6 +27,35 @@ app.get("/products", async (req, res,next) => {
   }
 });
 
+// search endpoint
+app.get("/products/search",async(req,res,next)=>{
+  try {
+    const search = req.query.search ?? {};
+  
+    let params = [];
+    let conditions = [];
+    let sql = "SELECT * FROM products"
+
+
+    if(search){
+      conditions.push("(name LIKE ? OR sku LIKE ? OR category LIKE ?)");
+      params.push(`%${search}%`,`%${search}%`,`%${search}%`)
+    }
+   
+
+    if(conditions.length > 0){
+      sql += " WHERE " + conditions.join(" AND ")
+    }
+
+    const [result] = await database.query(sql,params)
+    res.status(200).json(result)
+    
+  } catch (error) {
+    return next(error)
+    
+  }
+})
+
 // fetch products by id
 app.get("/products/:id",validateId, async (req, res,next) => {
   try {
@@ -208,7 +237,7 @@ app.delete("/products/:id",validateId,async(req,res,next)=>{
   }
 })
 
-// search endpoint
+a
 
 app.use(errorHandler)
 app.listen(5000, () => {
