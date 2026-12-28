@@ -56,6 +56,106 @@ app.get("/products/search",async(req,res,next)=>{
   }
 })
 
+// filter by category and price
+app.get("/products/filter",async(req,res,next)=>{
+  try {
+    const category = req.query.category;
+    const minPrice = Number(req.query.minPrice);
+    const maxPrice = Number(req.query.maxPrice);
+
+    let conditions = []
+    let params = []
+    let sql = "SELECT * FROM products"
+
+    if(category){
+      conditions.push(" category = ? ")
+      params.push(category)
+      
+    }
+
+    if(typeof maxPrice !== "number" || maxPrice < 1 ||
+      !Number.isInteger(maxPrice)
+    ){
+      const error = new Error("maxPrice must be a valid positive number");
+      error.statusCode = 400;
+      return next(error)
+    }
+
+    if(typeof minPrice !== "number" || minPrice < 1 ||
+      !Number.isInteger(minPrice)
+    ){
+      const error = new Error("minPrice must be a valid positive number");
+      error.statusCode = 400;
+      return next(error)
+    }
+
+    if(maxPrice || minPrice){
+      conditions.push("price BETWEEN ? AND ? ORDER BY price ");
+      params.push(minPrice,maxPrice)
+    }
+
+    if(conditions.length > 0){
+      sql += " WHERE " + conditions.join(" AND ")
+    }
+    
+    const[results] = await database.query(sql,params)
+    res.status(200).json(results)
+    
+  } catch (error) {
+    return next(error)  
+  }
+})
+
+app.get("/products/sort",async(req,res,next)=>{
+  try {
+    const sortBy = req.query.sortBy ?? "name";
+    const order = (req.query.order ?? "ASC").toUpperCase();
+
+    let sortColumns = ["name","sku","category","price","quantity","createdAt"];
+    let direction = ["ASC","DESC"]
+
+    if(!sortColumns.includes(sortBy)){
+      const error = new Error(`Invalid sortby ${sortBy}`);
+      error.statusCode = 400;
+      return next(error)
+    }
+    
+    if(!direction.includes(order)){
+      const error = new Error("Order must be ASC or DESC");
+      error.statusCode = 400;
+      return next(error)
+    }
+
+    let params = []
+    let conditions = []
+
+    if(sortBy){
+      conditions.push(" ORDER BY ? ");
+      params.push(sortBy)
+    }
+
+    if(order){
+      conditions.push(" ? ")
+      params.push(order)
+    }
+
+    let sql  = "SELECT * FROM products";
+
+    if(conditions.length > 0){
+     sql =  `SELECT * FROM products ORDER BY ${sortBy} ${order}`;
+    }
+
+    const[results] = await database.query(sql)
+
+    console.log(sql)
+
+    res.status(200).json(results)
+
+  } catch (error) {
+    return next(error)
+  }
+})
+
 // fetch products by id
 app.get("/products/:id",validateId, async (req, res,next) => {
   try {
@@ -237,7 +337,7 @@ app.delete("/products/:id",validateId,async(req,res,next)=>{
   }
 })
 
-a
+
 
 app.use(errorHandler)
 app.listen(5000, () => {
