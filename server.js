@@ -9,6 +9,145 @@ const errorHandler = require("./middleware/errorHandler");
 const validateId = require("./middleware/validateId");
 const validateBody = require("./middleware/validateBody")
 
+
+// combined filters,paginations,sort ... in one endpoint
+
+app.get("/products",async(req,res,next)=>{
+  try {
+    const search = req.query.search;
+    const category = req.query.category
+    const sortBy = req.query.sortBy
+    const order = (req.query.order).toUpperCase()
+    const page = Number(req.query.page)
+    const limit = Number(req.query.limit)
+
+    let params = []
+    let conditions = []
+
+    let sql = "SELECT * FROM products";
+    let direction = ["ASC","DESC"]
+
+    const offset = (page - 1) * 10
+
+    if(page !== undefined){
+      if(typeof page !== "number" || page < 1 || !Number.isInteger(page)){
+        const error = new Error("Page must be a valid positive number")
+        error.statusCode = 400
+        return next(error)
+      }
+    }
+
+    if(search !== undefined){
+      if(typeof search !== "string" || !search.trim()){
+        const error = new Error("Invalid search value");
+        error.statusCode = 400;
+        return next(error)
+      }
+      conditions.push("name LIKE ?")
+      params.push(`%${search}%`)
+    }
+
+    if(category !== undefined){
+      if(typeof category !== "string" || !category.trim()){
+        const error = new Error("Invalid category value")
+        error.statusCode = 400;
+        return next(error)
+      }
+      conditions.push(" AND category = ?")
+      params.push(category)
+
+    }
+   
+    if(sortBy !== undefined){
+      if(typeof sortBy !== "string" || !sortBy.trim()){
+        const error = new Error("Invalid sort by value")
+        error.statusCode = 400;
+        return next(error)
+      }
+      conditions.push("ORDER BY ?")
+      params.push(sortBy)
+
+    }
+
+    if(order !== undefined){
+      if(!direction.includes(order)){
+        const error = new Error("Order must be either ASC OR DESC")
+        error.statusCode = 400;
+        return next(error)
+      }
+      
+      if(typeof order !== "string" || !order.trim()){
+        const error = new Error("Order must be either ASC OR DESC")
+        error.statusCode = 400;
+        return next(error)
+      }
+
+      conditions.push("?")
+      params.push(order)
+    }
+
+    if(limit !== undefined){
+      if(typeof limit !== "number" || limit < 1 || !Number.isInteger(limit)){
+        const error = new Error("Limit must be a valid positive number")
+        error.statusCode = 400;
+        return next(error)
+      }
+
+      conditions.push("LIMIT ?")
+      params.push(limit)
+    }
+    
+
+    if(conditions.length > 0){
+      sql += " WHERE " + conditions.join(" ")
+    }
+
+    params.push(offset)
+
+    console.log(sql)
+    console.log(params)
+
+    const [result] = await database.query(sql,params)
+
+    res.status(200).json(result)
+
+    if(result.length === 0){
+      res.status(200).json(result)
+    }
+
+  } catch (error) {
+    return next(error)
+    
+  }
+})
+// get by pagination
+app.get("/products",async(req,res,next)=>{
+  try {
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 10;
+
+    if(!Number.isInteger(page) || page < 1 || typeof page !== "number"){
+      const error = new Error("Page number must be a valid positive number");
+      error.statusCode = 400;
+      return next(error)
+    }
+
+    if(!Number.isInteger(limit) || limit < 1 || typeof limit !== "number"){
+      const error = new Error("Limit number must be a valid positive number");
+      error.statusCode = 400;
+      return next(error)
+    }
+
+    let offset = (page - 1) * limit
+    let sql = "SELECT * FROM products  LIMIT ? OFFSET ?";
+
+    const [results] = await database.query(sql,[limit,offset]);
+    res.status(200).json(results)
+    
+  } catch (error) {
+    return next(error)
+  }
+})
 // fetch all products
 app.get("/products", async (req, res,next) => {
   try {
@@ -48,6 +187,10 @@ app.get("/products/search",async(req,res,next)=>{
     }
 
     const [result] = await database.query(sql,params)
+
+    if(result.length === 0){
+      return res.status(200).json(result)
+    }
     res.status(200).json(result)
     
   } catch (error) {
