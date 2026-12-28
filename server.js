@@ -11,7 +11,6 @@ const validateBody = require("./middleware/validateBody")
 
 
 // combined filters,paginations,sort ... in one endpoint
-
 app.get("/products",async(req,res,next)=>{
   try {
     const search = req.query.search;
@@ -115,6 +114,73 @@ app.get("/products",async(req,res,next)=>{
       res.status(200).json(result)
     }
 
+  } catch (error) {
+    return next(error)
+    
+  }
+})
+
+// add quantity by product id
+app.patch("/products/:id/quantity",async(req,res,next)=>{
+  try {
+
+    const id = Number(req.params.id);
+    const quantity = Number(req.body.quantity)
+
+   
+
+    let sql = "UPDATE products SET quantity = ? WHERE id = ?";
+
+    if(typeof id !== "number" || id < 1 || !Number.isInteger(id)){
+      const error = new Error("Product id must be a valid positive number");
+      error.statusCode = 400;
+      return next(error)
+    }
+
+     if(typeof quantity !== "number" || quantity < 1 || !Number.isInteger(quantity)){
+      const error = new Error("Quantity must be a valid positive number");
+      error.statusCode = 400;
+      return next(error)
+    }
+
+    
+
+    const [results] = await database.query(sql,[quantity,id])
+
+    if(results.affectedRows === 0){
+      return res.status(200).json({
+        message: "Product not found"
+      })
+    }
+
+    res.status(200).json(results)
+
+    
+  } catch (error) {
+    return next(error)
+    
+  }
+})
+
+// get total no of products
+app.get("/products/totalProducts",async(req,res,next)=>{
+  try {
+    const [results] = await database.query("SELECT COUNT(*) AS total FROM products");
+    res.status(200).json(results)
+    
+  } catch (error) {
+    return next(error)
+    
+  }
+})
+
+// total revenue
+app.get("/products/totalValue",async(req,res,next)=>{
+  try {
+    const [results] = await database.query("SELECT SUM(price) AS total FROM products");
+
+    res.status(200).json(results)
+    
   } catch (error) {
     return next(error)
     
@@ -439,6 +505,8 @@ app.patch("/products/:id",validateId,async(req,res,next)=>{
     }
 
     const updateField = fields.map((field)=> `${field} = ?`).join(",")
+
+
     // add id to the params
     values.push(id)
 
