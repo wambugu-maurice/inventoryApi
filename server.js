@@ -174,6 +174,17 @@ app.get("/products/totalProducts",async(req,res,next)=>{
   }
 })
 
+// most expensive product
+app.get("/products/most-expensive",async(req,res,next)=>{
+  try {
+    const [result] = await database.query("SELECT * FROM products WHERE price = (SELECT MAX(price) AS highest FROM products)");
+
+    res.status(200).json(result)
+    
+  } catch (error) {
+    return next(error)
+  }
+})
 // total revenue
 app.get("/products/totalValue",async(req,res,next)=>{
   try {
@@ -181,6 +192,67 @@ app.get("/products/totalValue",async(req,res,next)=>{
 
     res.status(200).json(results)
     
+  } catch (error) {
+    return next(error)
+    
+  }
+})
+
+// low stock
+app.get("/products/low-stock",async(req,res,next)=>{
+  try {
+    const [results] = await database.query("SELECT * FROM products WHERE quantity = 0")
+
+    res.status(200).json(results)
+    
+  } catch (error) {
+    return next(error)
+    
+  }
+})
+
+// get a threshold
+app.get("/products/threshold",async(req,res,next)=>{
+  try {
+    const minStock = Number(req.query.minStock)
+    const maxStock = Number(req.query.maxStock)
+
+    if(typeof minStock !== "number" || minStock < 0 || !Number.isInteger(minStock)){
+      const error = new Error("minStock must be a valid positive number")
+      error.statusCode = 400;
+      return next(error)
+    }
+
+    if(typeof maxStock !== "number" || maxStock < 1 || !Number.isInteger(maxStock)){
+      const error = new Error("maxStock must be a valid positive number")
+      error.statusCode = 400;
+      return next(error)
+    }
+
+    let params = []
+    let conditions = []
+
+    let sql = "SELECT * FROM products"
+
+    if(minStock){
+      conditions.push("quantity > ?")
+      params.push(minStock)
+    }
+
+    if(maxStock){
+      conditions.push("quantity < ?")
+      params.push(maxStock)
+    }
+
+    if(conditions.length > 0){
+      sql += " WHERE " + conditions.join(" AND ")
+    }
+    
+    console.log(sql)
+
+    const [results] = await database.query(sql,params)
+
+    res.status(200).json(results)
   } catch (error) {
     return next(error)
     
